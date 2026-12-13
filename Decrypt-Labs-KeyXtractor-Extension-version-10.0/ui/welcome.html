@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Decrypt Labs - KeyXtractor</title>
+    <link rel="stylesheet" href="../setup/welcome.css">
+    <style>
+        .hero { text-align: center; margin: 16px 0 24px; }
+        .hero .badge { display: inline-block; width: 64px; height: 64px; border-radius: 50%; background: #28c840; margin-bottom: 10px; position: relative; }
+        .hero .badge::after { content: ""; position: absolute; left: 22px; top: 14px; width: 14px; height: 28px; border: solid #fff; border-width: 0 6px 6px 0; transform: rotate(45deg); }
+        .hero h1 { margin: 0 0 6px; }
+        .keyrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .keyrow input {
+            flex: 1; min-width: 240px; padding: 12px 14px; border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.1); color: #fff;
+            font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16px; direction: ltr;
+        }
+        .keyrow input:focus { outline: none; border-color: #3498db; box-shadow: 0 0 8px rgba(52, 152, 219, 0.6); }
+        .status { min-height: 1.4em; margin-top: 10px; color: #ffd166; }
+        ul.checks { list-style: none; padding: 0; margin: 0; }
+        ul.checks li { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); min-height: 1.4em; }
+        ul.checks li:last-child { border-bottom: none; }
+        .actions { text-align: center; margin-top: 24px; }
+        button.secondary { background: rgba(255, 255, 255, 0.12); color: #e0e0e0; }
+        button.secondary:hover { background: rgba(255, 255, 255, 0.2); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="topbar">
+            <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><defs><linearGradient id="kxBodyWelcome" gradientUnits="userSpaceOnUse" x1="0" y1="35" x2="0" y2="120"><stop offset="0" stop-color="#2ee6ec"/><stop offset="1" stop-color="#5ced6a"/></linearGradient></defs><path fill="#1a1a2e" d="M28 0H100A28 28 0 0 1 128 28V100A28 28 0 0 1 100 128H28A28 28 0 0 1 0 100V28A28 28 0 0 1 28 0z"/><path fill="#2ee6ec" d="M47.76 48.74L33.125 34.105L33.125 22.5L40.875 22.5L40.875 30.895L53.24 43.26ZM74.76 43.26L87.125 30.895L87.125 22.5L94.875 22.5L94.875 34.105L80.24 48.74ZM29.25 17a7.75 7.75 0 1 1 15.5 0a7.75 7.75 0 1 1 -15.5 0zM33.75 17a3.25 3.25 0 1 0 6.5 0a3.25 3.25 0 1 0 -6.5 0zM83.25 17a7.75 7.75 0 1 1 15.5 0a7.75 7.75 0 1 1 -15.5 0zM87.75 17a3.25 3.25 0 1 0 6.5 0a3.25 3.25 0 1 0 -6.5 0z"/><path fill="url(#kxBodyWelcome)" d="M39.5 59.5a24.5 24.5 0 1 1 49 0a24.5 24.5 0 1 1 -49 0zM52.25 59.5a11.75 11.75 0 1 0 23.5 0a11.75 11.75 0 1 0 -23.5 0zM55 79.5H73V106.5L64 120L55 106.5ZM72 84h18v9h-18zM72 97.5h12.5v9h-12.5z"/><path fill="#2ee6ec" d="M56.75 35a7.25 7.25 0 1 1 14.5 0a7.25 7.25 0 1 1 -14.5 0z"/><path fill="#1a1a2e" d="M61 35a3 3 0 1 1 6 0a3 3 0 1 1 -6 0z"/></svg>
+            <div>
+                <label for="languageSelect">🌐</label>
+                <select id="languageSelect"></select>
+            </div>
+        </div>
+        <div class="hero">
+            <div class="badge"></div>
+            <h1 id="welcomeTitle"></h1>
+            <p id="welcomeVersion" class="muted"></p>
+        </div>
+
+        <div class="card migration" id="migrationCard" hidden>
+            <div id="migrationHead">
+                <div class="eyebrow" id="migrationEyebrow"></div>
+                <h2 id="migrationTitle"></h2>
+                <p class="sub" id="migrationSub"></p>
+                <p id="migrationCounter" class="muted" hidden></p>
+                <p id="migrationRemovedNote" class="mig-removed" hidden></p>
+                <ol class="dots">
+                    <li id="migrationDot1"><span class="dot" id="migrationDotNum1">1</span><span id="migrationDotSave"></span></li>
+                    <li id="migrationDot2"><span class="dot" id="migrationDotNum2">2</span><span id="migrationDotImport"></span></li>
+                    <li id="migrationDot3"><span class="dot" id="migrationDotNum3">3</span><span id="migrationDotRemove"></span></li>
+                </ol>
+            </div>
+            <div class="stage" id="migrationStep1Body" hidden>
+                <h3 class="do" id="migrationStep1Do"></h3>
+                <div id="migrationOffBox" hidden>
+                    <p class="hint off" id="migrationOff"></p>
+                    <p><button class="primary" id="migrationTurnOn" type="button"></button></p>
+                    <p class="status" id="migrationTurnOnStatus"></p>
+                </div>
+                <div class="old-frame" id="oldFrameBox">
+                    <iframe id="oldHistoryFrame" title="Keys History" src="about:blank"></iframe>
+                    <div class="spot" aria-hidden="true"></div>
+                    <div class="tag" id="migrationTag" aria-hidden="true"></div>
+                </div>
+                <p class="hint" id="migrationStep1Hint"></p>
+                <div class="pills"><a href="#" id="migrationSkip"></a><a href="#" id="migrationHaveFile"></a><a href="#" id="migrationOpenTab"></a></div>
+            </div>
+            <div class="stage" id="migrationStep2Body" hidden>
+                <h3 class="do" id="migrationStep2Do"></h3>
+                <div class="chip" id="migrationFileChip" hidden><span class="tick">✓</span><span id="migrationFileName"></span><small id="migrationInDownloads"></small></div>
+                <p><button class="primary" id="migrationChooseFile" type="button"></button></p>
+                <input id="migrationFileInput" type="file" accept=".json,application/json" hidden>
+                <p class="status" id="migrationImportStatus"></p>
+                <p class="hint" id="migrationStep2Hint"></p>
+            </div>
+            <div class="stage" id="migrationStep3Body" hidden>
+                <h3 class="do" id="migrationStep3Do"></h3>
+                <div class="chip" id="migrationSavedChip" hidden><span class="tick">✓</span><span id="migrationStep3Saved"></span><small id="migrationStep3Count"></small></div>
+                <p class="mig-actions"><button class="primary danger" id="migrationRemove" type="button"></button><span class="later" id="migrationConfirmNote"></span></p>
+                <p class="status" id="migrationRemoveStatus"></p>
+                <p class="hint" id="migrationStep3Hint"></p>
+            </div>
+            <div class="done" id="migrationDone" hidden><div class="bigcheck"></div><h3 id="migrationDoneTitle"></h3><p class="hint" id="migrationDoneHint"></p></div>
+        </div>
+
+        <div class="card">
+            <h2 id="apiKeyLabel"></h2>
+            <div class="keyrow">
+                <input id="apiKeyInput" type="text" autocomplete="off" spellcheck="false">
+                <button class="copy" id="saveButton" type="button">Save</button>
+            </div>
+            <p id="saveStatus" class="status"></p>
+            <p id="needKey" class="muted"></p>
+            <p><a id="contactLink" href="https://t.me/ZANE_WASLEY" target="_blank" rel="noopener">@ZANE_WASLEY</a></p>
+        </div>
+
+        <div class="card">
+            <h2 id="checksTitle"></h2>
+            <ul class="checks">
+                <li id="checkBackend"></li>
+                <li id="checkCdm"></li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <h2 id="anotherBrowserTitle"></h2>
+            <p id="anotherBrowserText"></p>
+            <p><a id="guideLink" href="https://keyxtractor.decryptlabs.com/extension-guide" target="_blank" rel="noopener"></a></p>
+        </div>
+
+        <div class="actions"><button class="copy secondary" id="closeButton" type="button">Close</button></div>
+    </div>
+    <script src="../setup/strings.js"></script>
+    <script src="../lib/setup-i18n.js"></script>
+    <script src="../lib/setup-guide.js"></script>
+    <script src="../lib/api-key.js"></script>
+    <script src="../lib/history-import.js"></script>
+    <script src="../lib/migration.js"></script>
+    <script src="welcome.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+{
+    "name": "Decrypt Labs - KeyXtractor",
+    "short_name": "KeyXtractor",
+    "description": "Extract content keys of any Widevine/PlayReady/Clearkey DRM protected content just while watching it on the browser.",
+    "version": "10.0",
+    "icons": {
+        "16": "icons/icon16.png",
+        "32": "icons/icon32.png",
+        "48": "icons/icon48.png",
+        "128": "icons/icon128.png"
+    },
+    "manifest_version": 3,
+    "background": {
+        "service_worker": "background.js",
+        "type": "module"
+    },
+    "content_scripts": [
+        {
+            "matches": [
+                "*://*/*",
+                "file://*/*"
+            ],
+            "js": [
+                "content-script.js"
+            ],
+            "all_frames": true,
+            "run_at": "document_start",
+            "world": "ISOLATED",
+            "match_origin_as_fallback": true
+        },
+        {
+            "matches": [
+                "*://*/*",
+                "file://*/*"
+            ],
+            "js": [
+                "lib/mv3-utils.js",
+                "lib/main-bridge.js",
+                "lib/pbf.3.0.5.min.js",
+                "protobuf-generated/license_protocol.proto.js",
+                "lib/eme-interceptor.js",
+                "lib/eme-message-utils.js",
+                "lib/eme-capture.js",
+                "lib/cdm-support.js",
+                "lib/mv3-page.js"
+            ],
+            "all_frames": true,
+            "run_at": "document_start",
+            "world": "MAIN",
+            "match_origin_as_fallback": true
+        }
+    ],
+    "action": {
+        "default_icon": {
+            "16": "icons/icon16.png",
+            "24": "icons/icon24.png",
+            "32": "icons/icon32.png",
+            "48": "icons/icon48.png"
+        },
+        "default_popup": "ui/apiKeyWndow.html"
+    },
+    "permissions": [
+        "tabs",
+        "activeTab",
+        "storage",
+        "unlimitedStorage",
+        "webRequest",
+        "declarativeNetRequest",
+        "declarativeNetRequestWithHostAccess",
+        "scripting",
+        "offscreen",
+        "system.cpu",
+        "system.memory",
+        "management",
+        "downloads"
+    ],
+    "host_permissions": [
+        "<all_urls>"
+    ],
+    "web_accessible_resources": [
+        {
+            "resources": [
+                "ui/*",
+                "lib/*",
+                "protobuf-generated/*",
+                "jwplayer/*",
+                "icon.png"
+            ],
+            "matches": [
+                "<all_urls>"
+            ]
+        }
+    ],
+    "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyTbGZIN6kPFH7Z9bWtahCkUoCEUrkV2AureawS6p+ANJmNExJQSn9I1X9xxkDK0LGXdkRSPC5Wm2jEKHWGqDmFvP9ow4vohJhUq221EiEdIUuwbV2OVs0SKuyJ+Y5PL7o7QCbDS+ifODfLVTxuEyRZooafRGIXbd51L9XqIjGoPWLvMyZtTMydht3riAxunGsYdMhzo8Pgvzgo3SOmKtrA73htjnkqaktve34YnblSI/D0n/Mv6S/YHYl0ARI8yT43LvWVf1X8NnAZQZFJB4+RJDjkQFxVbZj3H+t/XeGGhj1rbHqy3Io++zhNodH/cMwi8PI85nvp6B/xmBfE/+2wIDAQAB"
+}

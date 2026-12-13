@@ -1,0 +1,415 @@
+document.addEventListener('DOMContentLoaded', function () {
+    const loginView = document.getElementById('login-view');
+    const setupView = document.getElementById('setup-view');
+    const mainView = document.getElementById('main-view');
+
+    const loginUsername = document.getElementById('login-username');
+    const loginPassword = document.getElementById('login-password');
+    const loginButton = document.getElementById('login-button');
+
+    const setupProxyUrl = document.getElementById('setup-proxy-url');
+    const setupUsername = document.getElementById('setup-username');
+    const setupPassword = document.getElementById('setup-password');
+    const setupApiKey = document.getElementById('setup-api-key');
+    const setupButton = document.getElementById('setup-button');
+
+    const proxyDisplayContainer = document.getElementById('proxy-display-container');
+    const currentProxyUrl = document.getElementById('current-proxy-url');
+    const proxyEditBox = document.getElementById('proxy-edit-box');
+    const proxyUrlInput = document.getElementById('proxy-url-input');
+    const proxyUsernameInput = document.getElementById('proxy-username-input');
+    const proxyPasswordInput = document.getElementById('proxy-password-input');
+    const proxyLoginButton = document.getElementById('proxy-login-button');
+
+    const apiKeyDisplayContainer = document.getElementById('api-key-display-container');
+    const apiKeyInputContainer = document.getElementById('api-key-input-container');
+    const currentApiKeyElement = document.getElementById('current-api-key');
+    const editIcon = document.getElementById('edit-icon');
+    const apiKeyInput = document.getElementById('api-key-input');
+    const saveButton = document.getElementById('save-button');
+    const historyButton = document.getElementById('history-button');
+    const logoutButton = document.getElementById('logout-button');
+    const closeButton = document.getElementById('close-button');
+    const statusMessage = document.getElementById('status-message');
+    const clearKeyForwardingToggle = document.getElementById('clearkey-forwarding-toggle');
+    const siteBox = document.getElementById('site-settings');
+    const siteFavicon = document.getElementById('site-favicon');
+    const siteFaviconFallback = document.getElementById('site-favicon-fallback');
+    const siteDomainLabel = document.getElementById('site-domain');
+    const siteChoiceButtons = Array.from(document.querySelectorAll('#site-drm-choice button'));
+    const policy = globalThis.KeyXtractorPlayReadyPolicy;
+
+    const migration = globalThis.KeyXtractorMigration;
+    const migrationHint = document.getElementById('migration-hint');
+    const migrationLink = document.getElementById('migration-link');
+    if (migration && migrationHint && chrome.management && chrome.management.getAll) {
+        chrome.management.getAll(function (list) {
+            if (chrome.runtime.lastError) return;
+            if (migration.oldCopiesOf(list, chrome.runtime.id).length) migrationHint.style.display = 'block';
+        });
+    }
+    if (migrationLink) {
+        migrationLink.addEventListener('click', function (event) {
+            event.preventDefault();
+            chrome.tabs.create({ url: chrome.runtime.getURL('ui/welcome.html') });
+        });
+    }
+
+    const popupWidth = 800;
+    const popupHeight = 600;
+    const SESSION_KEY = 'kx_unlocked';
+    const PROXY_RULE_ID = 91001;
+
+    function showStatus(message, isError) {
+        statusMessage.textContent = message || '';
+        statusMessage.classList.toggle('error', !!isError);
+    }
+
+    function showView(name) {
+        loginView.classList.toggle('hidden', name !== 'login');
+        setupView.classList.toggle('hidden', name !== 'setup');
+        mainView.classList.toggle('hidden', name !== 'main');
+    }
+
+    async function sha256Hex(text) {
+        const data = new TextEncoder().encode(text);
+        const hash = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function getStorage(keys) {
+        return new Promise(resolve => chrome.storage.local.get(keys, resolve));
+    }
+
+    function setStorage(obj) {
+        return new Promise(resolve => chrome.storage.local.set(obj, resolve));
+    }
+
+    function normalizeProxyUrl(url) {
+        const v = String(url || '').trim().replace(/\/+$/, '');
+        if (!v) return '';
+        const u = new URL(v); // throws if invalid
+        if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Proxy URL must be http/https');
+        return u.origin;
+    }
+
+    async function applyProxyRedirect(proxyUrl) {
+        const removeRuleIds = [PROXY_RULE_ID];
+        if (!proxyUrl) {
+            await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: [] });
+            return;
+        }
+        const base = normalizeProxyUrl(proxyUrl);
+        const rule = {
+            id: PROXY_RULE_ID,
+            priority: 1,
+            action: {
+                type: 'redirect',
+                redirect: { regexSubstitution: base + '/\\1' }
+            },
+            condition: {
+                regexFilter: '^https://keyxtractor\\.decryptlabs\\.com/(.*)',
+                resourceTypes: ['xmlhttprequest', 'other']
+            }
+        };
+        await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: [rule] });
+    }
+
+    async function proxyLogin(proxyUrl, username, password) {
+        const base = normalizeProxyUrl(proxyUrl);
+        const resp = await fetch(base + '/auth', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || data.message !== 'success' || !data.token) {
+            throw new Error(data.Error || data.error || ('Login failed (HTTP ' + resp.status + ')'));
+        }
+        return { token: data.token, proxyUrl: base };
+    }
+
+    function maskApiKey(apiKey) {
+        if (!apiKey) return '(not set)';
+        const trimmed = String(apiKey).trim();
+        if (trimmed.length <= 8) return '********';
+        return trimmed.slice(0, 4) + '...' + trimmed.slice(-4) + ' (configured)';
+    }
+
+    function renderApiKeyState(apiKey) {
+        const hasKey = !!(apiKey && apiKey.trim());
+        if (hasKey) {
+            currentApiKeyElement.textContent = maskApiKey(apiKey);
+            currentApiKeyElement.classList.remove('truncated');
+            apiKeyDisplayContainer.style.display = 'flex';
+            apiKeyInputContainer.style.display = 'none';
+            saveButton.style.display = 'none';
+            proxyEditBox.classList.add('hidden');
+        } else {
+            apiKeyDisplayContainer.style.display = 'none';
+            apiKeyInputContainer.style.display = 'block';
+            saveButton.style.display = 'block';
+        }
+    }
+
+    async function loadMain() {
+        const data = await getStorage(['apiKey', 'clearKeyForwardingEnabled', 'proxyUrl']);
+        currentProxyUrl.textContent = data.proxyUrl || '(direct mode / not set)';
+        renderApiKeyState(data.apiKey || '');
+        clearKeyForwardingToggle.checked = data.clearKeyForwardingEnabled !== false;
+        initSiteSettings();
+        showView('main');
+        if (data.proxyUrl) {
+            try { await applyProxyRedirect(data.proxyUrl); } catch (e) { console.warn('DNR apply failed', e); }
+        }
+    }
+
+    function initSiteSettings() {
+        function renderSiteChoice(choice) {
+            for (const button of siteChoiceButtons) {
+                button.setAttribute('aria-pressed', button.dataset.choice === choice ? 'true' : 'false');
+            }
+        }
+
+        function readOverrides(callback) {
+            chrome.storage.local.get({ forcePlayReadyOverrides: {} }, function (data) {
+                callback(policy.normalizeForcePlayReadyOverrides(data.forcePlayReadyOverrides));
+            });
+        }
+
+        chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
+            const tab = tabs && tabs[0];
+            let url = null;
+            try {
+                url = new URL(tab && tab.url ? tab.url : '');
+            } catch (_) { }
+            if (!policy || !tab || !url) return;
+            const siteDomain = (url.protocol === 'http:' || url.protocol === 'https:')
+                ? policy.siteDomainFor(url.hostname)
+                : null;
+            if (!siteDomain) return;
+            if (policy.isIdentityLockedSite(siteDomain)) return;
+            chrome.runtime.sendMessage({ action: 'isIdentityLockedSite', hostname: siteDomain }, function (reply) {
+                void chrome.runtime.lastError;
+                if (reply && reply.locked) return;
+                offerSiteChoice();
+            });
+
+            function offerSiteChoice() {
+                siteDomainLabel.textContent = siteDomain;
+                if (tab.favIconUrl) {
+                    siteFavicon.addEventListener('error', function () {
+                        siteFavicon.style.display = 'none';
+                        siteFaviconFallback.style.display = '';
+                    });
+                    siteFavicon.src = tab.favIconUrl;
+                    siteFavicon.style.display = '';
+                    siteFaviconFallback.style.display = 'none';
+                }
+                readOverrides(function (overrides) {
+                    renderSiteChoice(overrides[siteDomain] || 'default');
+                    siteBox.style.display = '';
+                });
+
+                for (const button of siteChoiceButtons) {
+                    button.addEventListener('click', function () {
+                        const choice = button.dataset.choice;
+                        readOverrides(function (overrides) {
+                            if (choice === 'default') {
+                                delete overrides[siteDomain];
+                            } else {
+                                overrides[siteDomain] = choice;
+                            }
+                            chrome.storage.local.set({ forcePlayReadyOverrides: overrides }, function () {
+                                renderSiteChoice(choice);
+                                showStatus(`Saved for ${siteDomain}. Reloading the page.`, false);
+                                chrome.runtime.sendMessage({ action: 'applyForcePlayReadyOverrides' }, function () {
+                                    void chrome.runtime.lastError;
+                                    chrome.tabs.reload(tab.id);
+                                });
+                            });
+                        });
+                    });
+                }
+            }
+        });
+    }
+
+    async function boot() {
+        const data = await getStorage(['localAuth', 'apiKey', 'proxyUrl']);
+        const auth = data.localAuth;
+        const hasAuth = !!(auth && auth.username && auth.passwordHash);
+
+        if (!hasAuth) {
+            if (data.apiKey && data.apiKey.trim()) {
+                setupApiKey.value = data.apiKey.trim();
+                showStatus('Set a username/password to lock this extension.', false);
+            }
+            if (data.proxyUrl) setupProxyUrl.value = data.proxyUrl;
+            showView('setup');
+            return;
+        }
+
+        if (sessionStorage.getItem(SESSION_KEY) === '1') {
+            await loadMain();
+            return;
+        }
+
+        showView('login');
+    }
+
+    loginButton.addEventListener('click', async function () {
+        const username = (loginUsername.value || '').trim();
+        const password = loginPassword.value || '';
+        if (!username || !password) {
+            showStatus('Enter username and password.', true);
+            return;
+        }
+        const data = await getStorage(['localAuth']);
+        const auth = data.localAuth || {};
+        const hash = await sha256Hex(password);
+        if (username !== auth.username || hash !== auth.passwordHash) {
+            showStatus('Wrong username or password.', true);
+            return;
+        }
+        sessionStorage.setItem(SESSION_KEY, '1');
+        loginPassword.value = '';
+        showStatus('', false);
+        await loadMain();
+    });
+
+    loginPassword.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') loginButton.click();
+    });
+
+    setupButton.addEventListener('click', async function () {
+        const proxyUrlRaw = (setupProxyUrl.value || '').trim();
+        const username = (setupUsername.value || '').trim();
+        const password = setupPassword.value || '';
+        const apiKeyManual = (setupApiKey.value || '').trim();
+
+        if (!username || !password) {
+            showStatus('Username and password are required.', true);
+            return;
+        }
+        if (password.length < 4) {
+            showStatus('Password must be at least 4 characters.', true);
+            return;
+        }
+
+        try {
+            let finalApiKey = apiKeyManual;
+            let finalProxyUrl = '';
+
+            if (proxyUrlRaw) {
+                // Secure mode: login to proxy, get token (real key stays on server)
+                showStatus('Logging in to proxy...', false);
+                const r = await proxyLogin(proxyUrlRaw, username, password);
+                finalApiKey = r.token;
+                finalProxyUrl = r.proxyUrl;
+                await applyProxyRedirect(finalProxyUrl);
+            } else {
+                // Local/direct mode
+                if (!finalApiKey) {
+                    showStatus('Enter a proxy URL (secure mode) or an API key/token (local mode).', true);
+                    return;
+                }
+                await applyProxyRedirect('');
+            }
+
+            const passwordHash = await sha256Hex(password);
+            await setStorage({
+                localAuth: { username, passwordHash, createdAt: new Date().toISOString() },
+                apiKey: finalApiKey,
+                proxyUrl: finalProxyUrl
+            });
+            sessionStorage.setItem(SESSION_KEY, '1');
+            showStatus(finalProxyUrl ? 'Saved. Secure proxy mode enabled.' : 'Saved. Local mode enabled.', false);
+            await loadMain();
+        } catch (err) {
+            console.error(err);
+            showStatus(err && err.message ? err.message : 'Setup failed.', true);
+        }
+    });
+
+    editIcon.addEventListener('click', async function () {
+        const data = await getStorage(['apiKey', 'proxyUrl']);
+        apiKeyInput.value = (data.apiKey || '').trim();
+        proxyUrlInput.value = data.proxyUrl || '';
+        apiKeyDisplayContainer.style.display = 'none';
+        apiKeyInputContainer.style.display = 'block';
+        proxyEditBox.classList.remove('hidden');
+        saveButton.style.display = 'block';
+        showStatus('', false);
+    });
+
+    proxyLoginButton.addEventListener('click', async function () {
+        const proxyUrlRaw = (proxyUrlInput.value || '').trim();
+        const username = (proxyUsernameInput.value || '').trim();
+        const password = proxyPasswordInput.value || '';
+        if (!proxyUrlRaw || !username || !password) {
+            showStatus('Enter proxy URL, username, and password.', true);
+            return;
+        }
+        try {
+            showStatus('Logging in to proxy...', false);
+            const r = await proxyLogin(proxyUrlRaw, username, password);
+            await setStorage({ apiKey: r.token, proxyUrl: r.proxyUrl });
+            await applyProxyRedirect(r.proxyUrl);
+            currentProxyUrl.textContent = r.proxyUrl;
+            proxyPasswordInput.value = '';
+            renderApiKeyState(r.token);
+            showStatus('Proxy login successful. Token saved.', false);
+        } catch (err) {
+            console.error(err);
+            showStatus(err && err.message ? err.message : 'Proxy login failed.', true);
+        }
+    });
+
+    saveButton.addEventListener('click', async function () {
+        const apiKey = apiKeyInput.value.trim();
+        const proxyUrlRaw = (proxyUrlInput.value || '').trim();
+        if (apiKey === '') {
+            showStatus('Please enter a valid API Key/token.', true);
+            return;
+        }
+        try {
+            const finalProxyUrl = proxyUrlRaw ? normalizeProxyUrl(proxyUrlRaw) : '';
+            await setStorage({ apiKey: apiKey, proxyUrl: finalProxyUrl });
+            await applyProxyRedirect(finalProxyUrl);
+            currentProxyUrl.textContent = finalProxyUrl || '(direct mode / not set)';
+            renderApiKeyState(apiKey);
+            showStatus('Saved successfully!', false);
+            apiKeyInput.value = '';
+        } catch (err) {
+            showStatus(err && err.message ? err.message : 'Save failed.', true);
+        }
+    });
+
+    clearKeyForwardingToggle.addEventListener('change', async function () {
+        await setStorage({ clearKeyForwardingEnabled: clearKeyForwardingToggle.checked });
+        showStatus(clearKeyForwardingToggle.checked ? 'Video Playback enabled.' : 'Video Playback disabled.', false);
+    });
+
+    historyButton.addEventListener('click', function () {
+        window.open('history.html', '_blank', `width=${popupWidth},height=${popupHeight},resizable=yes`);
+    });
+
+    logoutButton.addEventListener('click', function () {
+        sessionStorage.removeItem(SESSION_KEY);
+        loginUsername.value = '';
+        loginPassword.value = '';
+        showStatus('Locked.', false);
+        showView('login');
+    });
+
+    closeButton.addEventListener('click', function () {
+        window.close();
+    });
+
+    boot().catch(function (err) {
+        console.error(err);
+        showStatus('Error loading settings.', true);
+        showView('setup');
+    });
+});

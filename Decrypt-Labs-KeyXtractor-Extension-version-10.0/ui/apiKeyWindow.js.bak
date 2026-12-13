@@ -1,0 +1,182 @@
+document.addEventListener('DOMContentLoaded', function() {
+
+    const apiKeyDisplayContainer = document.getElementById('api-key-display-container');
+    const apiKeyInputContainer = document.getElementById('api-key-input-container');
+    const currentApiKeyElement = document.getElementById('current-api-key');
+    const editIcon = document.getElementById('edit-icon');
+    const apiKeyInput = document.getElementById('api-key-input');
+    const saveButton = document.getElementById('save-button');
+    const historyButton = document.getElementById('history-button');
+    const closeButton = document.getElementById('close-button');
+    const statusMessage = document.getElementById('status-message');
+    const clearKeyForwardingToggle = document.getElementById('clearkey-forwarding-toggle');
+    const siteBox = document.getElementById('site-settings');
+    const siteFavicon = document.getElementById('site-favicon');
+    const siteFaviconFallback = document.getElementById('site-favicon-fallback');
+    const siteDomainLabel = document.getElementById('site-domain');
+    const siteChoiceButtons = Array.from(document.querySelectorAll('#site-drm-choice button'));
+    const policy = globalThis.KeyXtractorPlayReadyPolicy;
+
+    const migration = globalThis.KeyXtractorMigration;
+    const migrationHint = document.getElementById('migration-hint');
+    const migrationLink = document.getElementById('migration-link');
+    if (migration && migrationHint && chrome.management && chrome.management.getAll) {
+        chrome.management.getAll(function(list) {
+            if (chrome.runtime.lastError) return;
+            if (migration.oldCopiesOf(list, chrome.runtime.id).length) migrationHint.style.display = 'block';
+        });
+    }
+    if (migrationLink) {
+        migrationLink.addEventListener('click', function(event) {
+            event.preventDefault();
+            chrome.tabs.create({ url: chrome.runtime.getURL('ui/welcome.html') });
+        });
+    }
+
+    const popupWidth = 800;
+    const popupHeight = 600;
+
+    chrome.storage.local.get('apiKey', function(data) {
+        if (data.apiKey && data.apiKey.trim() !== '') {
+            const apiKey = data.apiKey.trim();
+            currentApiKeyElement.textContent = apiKey;
+            if (apiKey.length > 40) {
+                currentApiKeyElement.textContent = apiKey.substring(0, 40) + '...';
+                currentApiKeyElement.classList.add('truncated');
+            } else {
+                currentApiKeyElement.classList.remove('truncated');
+            }
+            apiKeyDisplayContainer.style.display = 'flex';
+            apiKeyInputContainer.style.display = 'none';
+            saveButton.style.display = 'none';
+        } else {
+            apiKeyDisplayContainer.style.display = 'none';
+            apiKeyInputContainer.style.display = 'block';
+            saveButton.style.display = 'block';
+        }
+    });
+
+    chrome.storage.local.get({ clearKeyForwardingEnabled: true }, function(data) {
+        clearKeyForwardingToggle.checked = !!data.clearKeyForwardingEnabled;
+    });
+
+    clearKeyForwardingToggle.addEventListener('change', function() {
+        chrome.storage.local.set({
+            clearKeyForwardingEnabled: clearKeyForwardingToggle.checked
+        }, function() {
+            statusMessage.textContent = clearKeyForwardingToggle.checked
+                ? 'Video Playback enabled.'
+                : 'Video Playback disabled.';
+        });
+    });
+
+    function renderSiteChoice(choice) {
+        for (const button of siteChoiceButtons) {
+            button.setAttribute('aria-pressed', button.dataset.choice === choice ? 'true' : 'false');
+        }
+    }
+
+    function readOverrides(callback) {
+        chrome.storage.local.get({ forcePlayReadyOverrides: {} }, function(data) {
+            callback(policy.normalizeForcePlayReadyOverrides(data.forcePlayReadyOverrides));
+        });
+    }
+
+    chrome.tabs.query({ active: true, currentWindow: true }, function(tabs) {
+        const tab = tabs && tabs[0];
+        let url = null;
+        try {
+            url = new URL(tab && tab.url ? tab.url : '');
+        } catch (_) {}
+        if (!policy || !tab || !url) return;
+        const siteDomain = (url.protocol === 'http:' || url.protocol === 'https:')
+            ? policy.siteDomainFor(url.hostname)
+            : null;
+        if (!siteDomain) return;
+        if (policy.isIdentityLockedSite(siteDomain)) return;
+        chrome.runtime.sendMessage({ action: 'isIdentityLockedSite', hostname: siteDomain }, function(reply) {
+            void chrome.runtime.lastError;
+            if (reply && reply.locked) return;
+            offerSiteChoice();
+        });
+
+        function offerSiteChoice() {
+            siteDomainLabel.textContent = siteDomain;
+            if (tab.favIconUrl) {
+                siteFavicon.addEventListener('error', function() {
+                    siteFavicon.style.display = 'none';
+                    siteFaviconFallback.style.display = '';
+                });
+                siteFavicon.src = tab.favIconUrl;
+                siteFavicon.style.display = '';
+                siteFaviconFallback.style.display = 'none';
+            }
+            readOverrides(function(overrides) {
+                renderSiteChoice(overrides[siteDomain] || 'default');
+                siteBox.style.display = '';
+            });
+
+            for (const button of siteChoiceButtons) {
+                button.addEventListener('click', function() {
+                    const choice = button.dataset.choice;
+                    readOverrides(function(overrides) {
+                        if (choice === 'default') {
+                            delete overrides[siteDomain];
+                        } else {
+                            overrides[siteDomain] = choice;
+                        }
+                        chrome.storage.local.set({ forcePlayReadyOverrides: overrides }, function() {
+                            renderSiteChoice(choice);
+                            statusMessage.textContent = `Saved for ${siteDomain}. Reloading the page.`;
+                            chrome.runtime.sendMessage({ action: 'applyForcePlayReadyOverrides' }, function() {
+                                void chrome.runtime.lastError;
+                                chrome.tabs.reload(tab.id);
+                            });
+                        });
+                    });
+                });
+            }
+        }
+    });
+
+    editIcon.addEventListener('click', function() {
+        chrome.storage.local.get('apiKey', function(data) {
+            apiKeyInput.value = data.apiKey || '';
+            apiKeyDisplayContainer.style.display = 'none';
+            apiKeyInputContainer.style.display = 'block';
+            saveButton.style.display = 'block';
+            statusMessage.textContent = '';
+        });
+    });
+
+    saveButton.addEventListener('click', function() {
+        const apiKey = apiKeyInput.value.trim();
+        if (apiKey !== '') {
+            chrome.storage.local.set({ apiKey: apiKey }, function() {
+                currentApiKeyElement.textContent = apiKey;
+                if (apiKey.length > 40) {
+                    currentApiKeyElement.textContent = apiKey.substring(0, 40) + '...';
+                    currentApiKeyElement.classList.add('truncated');
+                } else {
+                    currentApiKeyElement.classList.remove('truncated');
+                }
+                apiKeyDisplayContainer.style.display = 'flex';
+                apiKeyInputContainer.style.display = 'none';
+                saveButton.style.display = 'none';
+                statusMessage.textContent = 'API Key saved successfully!';
+                apiKeyInput.value = '';
+            });
+        } else {
+            statusMessage.textContent = 'Please enter a valid API Key.';
+        }
+    });
+
+    historyButton.addEventListener('click', function() {
+        window.open('history.html', '_blank', `width=${popupWidth},height=${popupHeight},resizable=yes`);
+    });
+
+    closeButton.addEventListener('click', function() {
+        window.close();
+    });
+
+});

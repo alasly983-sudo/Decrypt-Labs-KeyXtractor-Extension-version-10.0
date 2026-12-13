@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Decrypt Labs - KeyXtractor</title>
+    <style>
+        body { margin: 0; padding: 48px 16px; background: #1a1a2e; color: #fff; font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif; font-size: 18px; text-align: center; }
+        a { color: #74b9ff; font-size: 20px; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+    <p>Opening the installation guide…</p>
+    <p><a id="guide" href="https://keyxtractor.decryptlabs.com/extension-guide">https://keyxtractor.decryptlabs.com/extension-guide</a></p>
+    <script>
+        (function() {
+            var target = "https://keyxtractor.decryptlabs.com/extension-guide#from=" + encodeURIComponent(location.href);
+            document.getElementById("guide").href = target;
+            location.replace(target);
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>KeyXtractor CDM report</title>
+    <style>
+        body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; color: #222; }
+        h1 { font-size: 20px; margin: 0 0 8px; }
+        p { margin: 4px 0; }
+        table { border-collapse: collapse; margin: 16px 0; }
+        th, td { border: 1px solid #bbb; padding: 4px 10px; text-align: left; font-family: ui-monospace, monospace; font-size: 13px; }
+        th { background: #eee; }
+        td.yes { background: #d9f2d9; }
+        td.no { background: #f7dcdc; }
+        td.pending { color: #888; }
+        pre { background: #f4f4f4; padding: 12px; overflow: auto; }
+        button { font: inherit; padding: 6px 14px; }
+        #status { color: #555; }
+    </style>
+</head>
+<body>
+    <h1>KeyXtractor CDM report</h1>
+    <p id="browser"></p>
+    <p id="status">Asking the browser…</p>
+    <table id="matrix"></table>
+    <h2>Shared probe answer</h2>
+    <pre id="probe"></pre>
+    <button id="copy" type="button" disabled>Copy the whole report</button>
+    <script src="../lib/cdm-support.js"></script>
+    <script src="cdm-report.js"></script>
+</body>
+</html>

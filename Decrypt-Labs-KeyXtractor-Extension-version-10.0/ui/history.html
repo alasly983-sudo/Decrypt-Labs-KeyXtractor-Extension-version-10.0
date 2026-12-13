@@ -1,0 +1,324 @@
+<!DOCTYPE html> 
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Decrypt Labs - KeyXtractor | Decryption Keys History</title>
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #1a1a2e;
+            margin: 0;
+            padding: 20px;
+            color: #ffffff;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
+            color: #e0e0e0;
+        }
+
+        .history-entry {
+            background-color: #2f3e57;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .entry-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .entry-header h2 {
+            margin: 0;
+            font-size: 20px;
+            color: #e0e0e0;
+        }
+
+        .entry-header p {
+            margin: 0;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        .field {
+            margin-top: 15px;
+            position: relative;
+        }
+
+        .field-label {
+            font-size: 16px;
+            margin-bottom: 5px;
+            color: #e0e0e0;
+        }
+
+        .field-content {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 11px 11px;
+            font-family: monospace;
+            border-radius: 8px;
+            font-size: 14px;
+            box-shadow: inset 0 0 10px rgba(255, 255, 255, 0.2);
+            overflow: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            word-break: break-word;
+        }
+		
+		.video-url {
+			max-height: 50px;
+			overflow: auto;
+			white-space: nowrap;
+		}
+
+        .manifest-urls {
+            max-height: 150px;
+            overflow: auto;
+        }
+
+        .manifest-urls .url-line {
+            display: block;
+            white-space: nowrap;
+        }
+
+        .copy-icon {
+            margin-left: 8px;
+            cursor: pointer;
+            color: #3498db;
+            font-size: 16px;
+        }
+
+        .copy-icon:hover {
+            color: #2980b9;
+        }
+
+        .entry-buttons {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .entry-buttons button {
+            background-color: #3498db;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: white;
+            transition: background-color 0.3s, box-shadow 0.3s;
+            text-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+            font-size: 14px;
+            letter-spacing: 0.5px;
+        }
+
+        .entry-buttons button:hover {
+            background-color: #2980b9;
+            box-shadow: 0 0 10px rgba(52, 152, 219, 0.8), 0 0 5px rgba(52, 152, 219, 0.5);
+        }
+
+        .entry-buttons button:active {
+            transform: scale(0.98);
+        }
+		
+        .history-entry.imported {
+            background-color: #2b3448;
+            border-left: 4px solid #f39c12;
+        }
+
+        .imported-badge {
+            display: inline-block;
+            margin-left: 10px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background-color: #f39c12;
+            color: #1a1a2e;
+            font-size: 12px;
+            font-weight: bold;
+            vertical-align: middle;
+        }
+
+        .imported-divider {
+            margin: 30px 0 15px;
+            padding-top: 15px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.3);
+        }
+
+        .imported-divider h2 {
+            margin: 0;
+            font-size: 18px;
+            color: #f39c12;
+        }
+
+        .imported-divider p {
+            margin: 5px 0 0;
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        .import-summary {
+            text-align: center;
+            color: #aaa;
+            font-size: 14px;
+            min-height: 1.2em;
+            margin: -10px 0 15px;
+        }
+
+        #searchBar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        #historySearch {
+            flex: 1;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+        }
+
+        #historySearch:focus {
+            border-color: #3498db;
+            box-shadow: 0 0 8px rgba(52, 152, 219, 0.6);
+        }
+
+        #historySearch::placeholder {
+            color: #8a93a6;
+        }
+
+        #clearSearchButton {
+            width: 36px;
+            height: 36px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            color: #e0e0e0;
+            font-size: 20px;
+            line-height: 1;
+            cursor: pointer;
+        }
+
+        #clearSearchButton:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        #searchCount {
+            min-width: 150px;
+            text-align: right;
+            color: #aaa;
+            font-size: 14px;
+        }
+
+        mark.search-hit {
+            background-color: #f1c40f;
+            color: #1a1a2e;
+            border-radius: 3px;
+            padding: 0 2px;
+        }
+
+		#topButtons {
+			display: flex;
+			justify-content: center;
+			gap: 10px;
+			margin-bottom: 20px;
+		}
+
+		#topButtons button {
+			background-color: #3498db;
+			border: none;
+			padding: 8px 14px;
+			border-radius: 8px;
+			cursor: pointer;
+			color: white;
+			transition: background-color 0.3s, box-shadow 0.3s;
+			text-shadow: 0 0 5px rgba(0, 0, 0, 0.3);
+			font-size: 14px;
+			letter-spacing: 0.5px;
+		}
+
+		#topButtons button:hover {
+			background-color: #2980b9;
+			box-shadow: 0 0 10px rgba(52, 152, 219, 0.8), 0 0 5px rgba(52, 152, 219, 0.5);
+		}
+
+		#topButtons button:active {
+			transform: scale(0.98);
+		}
+
+        .loading-spinner {
+            display: inline-block;
+            margin-left: 8px;
+            vertical-align: middle;
+        }
+
+        .loading-spinner svg {
+            animation: rotate 1s linear infinite;
+        }
+
+        @keyframes rotate {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-spinner .path {
+            stroke: #fff;
+            stroke-linecap: round;
+            animation: dash 1.5s ease-in-out infinite;
+        }
+
+        @keyframes dash {
+            0% {
+                stroke-dasharray: 1,150;
+                stroke-dashoffset: 0;
+            }
+            50% {
+                stroke-dasharray: 90,150;
+                stroke-dashoffset: -35;
+            }
+            100% {
+                stroke-dasharray: 90,150;
+                stroke-dashoffset: -124;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Keys History</h1>
+        <div id="topButtons">
+            <button id="exportAllButton">Export History as JSON</button>
+            <button id="importHistoryButton">Import History JSON</button>
+            <input type="file" id="importHistoryFile" accept=".json,application/json" multiple hidden>
+            <button id="clearHistoryButton">Clear History</button>
+        </div>
+        <p id="importSummary" class="import-summary"></p>
+        <div id="searchBar">
+            <input type="search" id="historySearch" placeholder="Search titles, URLs, PSSH, keys, files..." autocomplete="off" spellcheck="false">
+            <button id="clearSearchButton" type="button" title="Clear the search">&times;</button>
+            <span id="searchCount"></span>
+        </div>
+        <div id="historyContainer">
+        </div>
+    </div>
+    <script src="../lib/mv3-utils.js"></script>
+    <script src="../lib/history-import.js"></script>
+    <script src="../lib/history-search.js"></script>
+    <script src="history.js"></script>
+</body>
+</html>
